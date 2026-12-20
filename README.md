@@ -82,11 +82,11 @@ Measured on a 1920×1080 Linux laptop with picom:
 
 | State | CPU (overlay + compositor) |
 | --- | --- |
-| Idle, breathing at 30 fps | ~16% of one core |
-| Lashing / dragging, 60 fps | short bursts |
+| Idle, breathing at 24 fps | ~30% of one core (≈3% of a 12-core laptop) |
+| Lashing / dragging, 60 fps | short bursts, then back to idle |
 | Clap detector | ~1.3% |
 
-The glow is additive multi-pass strokes rather than `shadowBlur`, and the glow sprites are pre-rendered. If you want it lighter, `/whippee overlay off` keeps everything else.
+The glow is additive multi-pass strokes rather than `shadowBlur`, the glow sprites are pre-rendered, and each frame only redraws the area that changed. If you want it lighter, `/whippee overlay off` keeps everything else.
 
 ## Privacy
 

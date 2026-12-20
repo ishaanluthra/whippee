@@ -475,7 +475,15 @@ function label(text, x, y, color) {
 const fmt = n => (n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : `${n}`)
 
 function draw(now) {
-  ctx.clearRect(0, 0, W, H)
+  // Clear only what was drawn last frame and what this frame can touch.
+  const box = sceneBox()
+  const u = lastBox ? union(lastBox, box) : { x: 0, y: 0, w: W, h: H }
+  ctx.clearRect(u.x, u.y, u.w, u.h)
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(u.x, u.y, u.w, u.h)
+  ctx.clip()
+  lastBox = box
   const t = now / 1000
   const hitAge = (now - fx.blobHit) / 1000
   const hit = hitAge < 0.9
@@ -567,6 +575,40 @@ function draw(now) {
   ctx.globalCompositeOperation = 'source-over'
   ctx.globalAlpha = 1
   fx.pops = fx.pops.filter(p => drawPop(p, now))
+  ctx.restore()
+}
+
+// Everything the scene can paint this frame, padded for glow and text.
+let lastBox = null
+function sceneBox() {
+  let x0 = Math.min(scene.bx, scene.rx) - 60
+  let x1 = Math.max(scene.bx + SPR.sleep.width, scene.rx + SPR.ring.width) + 160
+  let y0 = Math.min(scene.by, scene.ry) - 80
+  let y1 = scene.floor + 30
+  for (const p of pts) {
+    x0 = Math.min(x0, p.x - 30)
+    x1 = Math.max(x1, p.x + 30)
+    y0 = Math.min(y0, p.y - 30)
+    y1 = Math.max(y1, p.y + 30)
+  }
+  for (const t of trail) {
+    x0 = Math.min(x0, t.x - 20)
+    x1 = Math.max(x1, t.x + 20)
+    y0 = Math.min(y0, t.y - 20)
+  }
+  if (fx.particles.length || fx.pops.length) {
+    x0 = 0
+    x1 = W
+    y0 = 0
+  }
+  x0 = Math.max(0, Math.floor(x0))
+  y0 = Math.max(0, Math.floor(y0))
+  return { x: x0, y: y0, w: Math.min(W, Math.ceil(x1)) - x0, h: Math.min(H, Math.ceil(y1)) - y0 }
+}
+function union(a, b) {
+  const x = Math.min(a.x, b.x)
+  const y = Math.min(a.y, b.y)
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }
 }
 
 // ---------- loop: fast while moving, slow at rest ----------
@@ -580,11 +622,13 @@ function moving() {
   return m > 0.08 || grabbed || draggingSlime || script || fx.particles.length || fx.pops.length || fx.shake > 0.02 || state.busy
 }
 
-// Full rate only for the whip and effects; the busy hop alone runs at 20 fps.
+// Full rate only for real action (a swing, a lash, a drag, effects, and a
+// moment of settling after); idle life runs at 24 fps.
+let settleUntil = 0
 function fast() {
-  let m = Math.hypot(gripVel.x, gripVel.y)
-  for (const p of pts) m = Math.max(m, Math.abs(p.x - p.px) + Math.abs(p.y - p.py))
-  return m > 1.2 || grabbed || draggingSlime || script || fx.particles.length || fx.pops.length || fx.shake > 0.02
+  const now = performance.now()
+  if (grabbed || draggingSlime || script) settleUntil = now + 1500
+  return now < settleUntil || fx.particles.length > 0 || fx.pops.length > 0 || fx.shake > 0.02
 }
 
 function frame(now) {
@@ -598,11 +642,11 @@ function frame(now) {
   draw(now)
   if (fast()) raf = requestAnimationFrame(frame)
   else {
-    // Idle life at 30 fps: breathing, blinking, a swaying whip.
+    // Idle life at 24 fps: breathing, blinking, a swaying whip.
     clearTimeout(idleTimer)
     idleTimer = setTimeout(() => {
       if (!raf) raf = requestAnimationFrame(frame)
-    }, 28)
+    }, 38)
   }
 }
 
@@ -665,6 +709,7 @@ bridge?.on('hover', on => {
 bridge?.on('crack', () => lash())
 bridge?.on('layout', p => {
   prompt = p
+  lastBox = null
   layout()
   resetRope()
   wake()
@@ -675,6 +720,7 @@ bridge?.on('state', s => {
 })
 
 window.addEventListener('resize', () => {
+  lastBox = null
   layout()
   resetRope()
   wake()

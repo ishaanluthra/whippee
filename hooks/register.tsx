@@ -114,6 +114,10 @@ async function overlay($: Hook$, s: Settings) {
       }
     } catch {}
     link = undefined
+    // The overlay restarted or closed: relink in a moment if it is still wanted.
+    await $.clock.sleep(5000).catch(() => {})
+    const now = (await read($, settings).catch(() => undefined)) as Settings | undefined
+    if (now?.enabled && now.overlay) void overlay($, now).catch(() => {})
   })()
 }
 

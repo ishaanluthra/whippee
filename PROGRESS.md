@@ -25,7 +25,8 @@
 ## Next
 - [ ] Tune clap thresholds on real claps (ATTACK, ABS_MIN in clap.py)
 - [ ] Tune the prompt position per screen (~/.config/whippee/overlay.json: promptWidth, offsetX, bottom)
-- [ ] Cut idle CPU further (dirty-rect redraw, smaller window)
+- [x] Dirty-rect redraw, 24 fps idle, 60 fps only for real action; the mod relinks if the overlay restarts
+- [ ] Cut GPU cost further: shrink the overlay window to the scene's bounds
 - [ ] Run `bench/bench.sh` on a real project and put the numbers in the README
 - [ ] Icon (512px PNG at .claude-plugin/icon.png)
 - [ ] Publish: git init, public GitHub repo, demo GIF
