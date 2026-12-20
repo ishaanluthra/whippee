@@ -16,6 +16,10 @@ const http = require('node:http')
 const path = require('node:path')
 
 const PORT = 47321
+// Per-launch secret: every request must carry it. Written as a ready-made
+// curl header file only this user can read.
+const TOKEN = require('node:crypto').randomBytes(24).toString('hex')
+const HEADER_FILE = path.join(os.homedir(), '.cache', 'whippee', 'overlay.header')
 const GRAB_RADIUS = 34
 const SCENE_H = 560
 // Tunables for where the prompt box sits inside the Claude window.
@@ -168,6 +172,13 @@ function body(req) {
 }
 
 const server = http.createServer(async (req, res) => {
+  // Browsers always send Origin on cross-site requests: refuse them, and
+  // anything without the token.
+  if (req.headers.origin || req.headers['x-whippee-token'] !== TOKEN || req.headers.host !== `127.0.0.1:${PORT}`) {
+    res.writeHead(403).end()
+
+    return
+  }
   if (req.method === 'GET' && req.url === '/events') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
     res.write(': hi\n\n')
@@ -178,8 +189,14 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === 'POST') {
     const data = await body(req)
-    if (req.url === '/crack') win?.webContents.send('crack', data)
-    else if (req.url === '/state') win?.webContents.send('state', data)
+    if (req.url === '/crack') win?.webContents.send('crack', {})
+    else if (req.url === '/state') {
+      const clean = {}
+      if (typeof data.busy === 'boolean') clean.busy = data.busy
+      if (Number.isFinite(data.tokens)) clean.tokens = data.tokens
+      if (Number.isFinite(data.whips)) clean.whips = data.whips
+      win?.webContents.send('state', clean)
+    }
     else if (req.url === '/quit') setTimeout(() => app.quit(), 50)
     else if (req.url === '/record' && process.env.WHIPPEE_RECORD) record(data)
     res.writeHead(204).end()
@@ -201,6 +218,9 @@ async function record({ dir, frames = 60, fps = 30, crop }) {
 }
 
 app.whenReady().then(() => {
+  fs.mkdirSync(path.dirname(HEADER_FILE), { recursive: true, mode: 0o700 })
+  fs.writeFileSync(HEADER_FILE, `x-whippee-token: ${TOKEN}\n`, { mode: 0o600 })
+  fs.chmodSync(HEADER_FILE, 0o600)
   server.listen(PORT, '127.0.0.1')
   server.on('error', () => app.quit())
   // A transparent window needs the compositor up before it maps on X11.

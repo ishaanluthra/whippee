@@ -17,6 +17,7 @@
 - [x] Mod <-> overlay on 127.0.0.1:47321 (POST /crack /state, SSE /events); first run auto-installs Electron
 - [x] Fixed: per-turn usage is read from the turn.complete event (it was 0 before)
 - [x] Perf: idle ~16% CPU at 30 fps (overlay + picom); batched rope strokes and cached glow sprites
+- [x] Overlay bridge auth: per-launch token (0600 header file), browser Origin refused, state fields whitelisted
 - [x] README overhaul, demo GIF, social image
 - [x] `bench/bench.sh`: headless A/B benchmark
 - [x] `claude plugin validate` passes; 3/3 tests pass

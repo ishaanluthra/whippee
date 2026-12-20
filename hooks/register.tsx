@@ -64,9 +64,11 @@ const OVERLAY = 'http://127.0.0.1:47321'
 let link: { return: () => unknown } | undefined
 
 // Tell the desktop overlay something; silent when it is not running.
+// The overlay writes its per-launch token as a curl header file (0600) at
+// ~/.cache/whippee/overlay.header; every call presents it.
 async function tell($: Hook$, path: string, body: unknown) {
   await $.process
-    .run(['curl', '-s', '-m', '1', '-X', 'POST', '-H', 'content-type: application/json', '-d', JSON.stringify(body), `${OVERLAY}${path}`])
+    .run(['sh', '-c', 'exec curl -s -m 1 -X POST -H "content-type: application/json" -H @"$HOME/.cache/whippee/overlay.header" -d "$1" "$2"', 'tell', JSON.stringify(body), `${OVERLAY}${path}`])
     .catch(() => undefined)
 }
 
@@ -84,7 +86,9 @@ async function overlay($: Hook$, s: Settings) {
 
     return
   }
-  const up = await $.process.run(['curl', '-s', '-m', '1', '-o', '/dev/null', '-w', '%{http_code}', '-X', 'POST', `${OVERLAY}/state`, '-d', '{}']).catch(() => undefined)
+  const up = await $.process
+    .run(['sh', '-c', 'exec curl -s -m 1 -o /dev/null -w "%{http_code}" -X POST -H @"$HOME/.cache/whippee/overlay.header" -d "{}" "$1/state"', 'ping', OVERLAY])
+    .catch(() => undefined)
   if (up?.stdout.trim() !== '204') {
     const dir = `${$.plugin.root}/overlay`
     await $.process
@@ -95,13 +99,18 @@ async function overlay($: Hook$, s: Settings) {
   }
   await pushState($)
   if (link) return
-  const stream = $.process.spawn({ argv: ['curl', '-sN', `${OVERLAY}/events`] })
+  const stream = $.process.spawn({ argv: ['sh', '-c', 'exec curl -sN -H @"$HOME/.cache/whippee/overlay.header" "$1/events"', 'events', OVERLAY] })
   link = stream as unknown as { return: () => unknown }
   void (async () => {
     try {
       for await (const piece of stream) {
         const text = (piece as { text?: string }).text ?? ''
-        if (text.includes('"crack"')) await crack($, false, true)
+        for (const line of text.split('\n')) {
+          if (!line.startsWith('data: ')) continue
+          try {
+            if ((JSON.parse(line.slice(6)) as { type?: unknown }).type === 'crack') await crack($, false, true)
+          } catch {}
+        }
       }
     } catch {}
     link = undefined
