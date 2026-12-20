@@ -1,0 +1,16 @@
+{
+  "name": "whippee",
+  "version": "0.1.0",
+  "description": "Claude going too slow? Crack the whip. A physics whip pane that interrupts Claude and tells it to hurry up.",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "Ishaan"
+  },
+  "license": "MIT",
+  "keywords": [
+    "tokens",
+    "speed",
+    "productivity",
+    "fun"
+  ]
+}

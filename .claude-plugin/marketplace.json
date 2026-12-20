@@ -1,0 +1,11 @@
+{
+  "name": "whippee",
+  "owner": { "name": "Ishaan" },
+  "plugins": [
+    {
+      "name": "whippee",
+      "source": "./",
+      "description": "Crack the whip on Claude: lean-work turbo mode, repeat-read guard, live token A/B metrics, and a physics whip pane."
+    }
+  ]
+}

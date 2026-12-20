@@ -1,0 +1,4 @@
+Explain what this project does and list its main entry points.
+Find the most likely bug in this codebase and propose a fix (do not edit files).
+Add a short docstring/comment to the most important function you can find.
+List every TODO/FIXME in the project with file and line.
