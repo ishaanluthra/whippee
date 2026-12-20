@@ -2,3 +2,4 @@ bench/results-*.jsonl
 .claude-plugin/types/
 node_modules/
 .DS_Store
+overlay/node_modules/

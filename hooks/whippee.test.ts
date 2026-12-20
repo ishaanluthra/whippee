@@ -8,6 +8,8 @@ const start = async ($: any, on: any) => {
 
     return { value: undefined }
   })
+  on('process.run', () => ({ value: { exitCode: 0, stdout: '204', stderr: '' } }))
+  on('clock.sleep', () => ({ value: undefined }))
   on('command.register', () => ({ value: {} }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))

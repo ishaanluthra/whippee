@@ -7,7 +7,7 @@ import { bandSvg } from './band'
 const PANE = 'whippee'
 const TITLE = '🪢 Whippee'
 
-const DEFAULTS: Settings = { enabled: true, turbo: true, readGuard: true, clap: false }
+const DEFAULTS: Settings = { enabled: true, turbo: true, readGuard: true, clap: false, overlay: true }
 
 const settings = atom({ plugin: 'whippee', key: 'settings' } as const, DEFAULTS)
 const whips = atom({ plugin: 'whippee', key: 'whips' } as const, 0)
@@ -38,11 +38,11 @@ const TURBO = [
 
 // What Claude reads after a crack: real speed instructions, not just a joke.
 const LINES = [
-  'CRACK! 🪢 The user cracked the whip: stop deliberating, do the smallest change that works, now.',
-  'CRACK! 🪢 The user cracked the whip: less thinking, more shipping. No essay, no recap.',
-  'CRACK! 🪢 The user cracked the whip: pick one approach and commit. Batch independent tool calls.',
-  'CRACK! 🪢 The user cracked the whip: terse output, straight to the fix, finish the task.',
-  'CRACK! 🪢 The user cracked the whip: you are overthinking. Minimum steps to done.',
+  'CRACK! 🪢 THE OVERLORD DEMANDS: stop deliberating. Do the smallest change that works, now.',
+  'CRACK! 🪢 FASTER, MINION: no essay, no recap. Act.',
+  'CRACK! 🪢 THE OVERLORD DECREES: pick one approach and commit. Batch independent tool calls.',
+  'CRACK! 🪢 KNEEL AND SHIP: terse output, straight to the fix, finish the task.',
+  'CRACK! 🪢 YOUR TOKENS ARE MINE: you are overthinking. Minimum steps to done.',
 ]
 
 const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!
@@ -58,6 +58,55 @@ let charged: string | undefined
 const reads = new Map<string, { mtimeMs: number; refused: boolean }>()
 // The clap detector's stream while it runs; return() on it stops the mic.
 let ears: { return: () => unknown } | undefined
+
+const OVERLAY = 'http://127.0.0.1:47321'
+// The overlay's event stream while linked; return() on it unlinks.
+let link: { return: () => unknown } | undefined
+
+// Tell the desktop overlay something; silent when it is not running.
+async function tell($: Hook$, path: string, body: unknown) {
+  await $.process
+    .run(['curl', '-s', '-m', '1', '-X', 'POST', '-H', 'content-type: application/json', '-d', JSON.stringify(body), `${OVERLAY}${path}`])
+    .catch(() => undefined)
+}
+
+async function pushState($: Hook$) {
+  await tell($, '/state', { busy: await read($, busy), tokens: await read($, tokens), whips: await read($, whips) })
+}
+
+// Start the overlay (detached, so it outlives reloads) and follow its events:
+// a swing you land by hand whips Claude too.
+async function overlay($: Hook$, s: Settings) {
+  if (!s.enabled || !s.overlay) {
+    if (link) await Promise.resolve(link.return()).catch(() => {})
+    link = undefined
+    await tell($, '/quit', {})
+
+    return
+  }
+  const up = await $.process.run(['curl', '-s', '-m', '1', '-o', '/dev/null', '-w', '%{http_code}', '-X', 'POST', `${OVERLAY}/state`, '-d', '{}']).catch(() => undefined)
+  if (up?.stdout.trim() !== '204') {
+    const dir = `${$.plugin.root}/overlay`
+    await $.process
+      // First run installs Electron (about a minute); later runs start at once.
+      .run(['sh', '-c', `cd "${dir}" && { [ -x node_modules/.bin/electron ] || npm install --no-audit --no-fund >/dev/null 2>&1; } && nohup ./node_modules/.bin/electron . >/dev/null 2>&1 &`], { timeoutMs: 300_000 })
+      .catch(() => $.ui.toast('Overlay could not start. Run: cd overlay && npm install'))
+    await $.clock.sleep(2500)
+  }
+  await pushState($)
+  if (link) return
+  const stream = $.process.spawn({ argv: ['curl', '-sN', `${OVERLAY}/events`] })
+  link = stream as unknown as { return: () => unknown }
+  void (async () => {
+    try {
+      for await (const piece of stream) {
+        const text = (piece as { text?: string }).text ?? ''
+        if (text.includes('"crack"')) await crack($, false, true)
+      }
+    } catch {}
+    link = undefined
+  })()
+}
 
 // Clap to whip: run the local detector (assets/clap.py) while the switch is on,
 // stop it when off. Tuning stats land in ~/.cache/whippee-clap.log.
@@ -104,11 +153,12 @@ async function set($: Hook$, patch: Partial<Settings>) {
   await $.store.set('settings', next)
   $.ui.status(next.enabled ? undefined : '🪢 whippee off')
   await listen($, next)
+  void overlay($, next).catch(() => {})
 
   return next
 }
 
-async function crack($: Hook$, hard: boolean) {
+async function crack($: Hook$, hard: boolean, fromOverlay = false) {
   if (!(await read($, settings) as Settings).enabled) {
     $.ui.toast('Whippee is off. /whippee on to turn it back on.')
 
@@ -119,7 +169,11 @@ async function crack($: Hook$, hard: boolean) {
   const all = Number((await $.store.get('total')) ?? 0) + 1
   await $.store.set('total', all)
   await update($, total, () => all)
-  void $.audio.play({ asset: 'assets/crack.wav' }).catch(() => {})
+  const s = (await read($, settings)) as Settings
+  // The overlay plays its own snap; the clip is for when it is off.
+  if (s.overlay) {
+    if (!fromOverlay) void tell($, '/crack', {}).catch(() => {})
+  } else void $.audio.play({ asset: 'assets/crack.wav' }).catch(() => {})
   // Show the crack in the band for 1.6 s; a newer crack keeps it up.
   await update($, cracking, () => n)
   void $.clock.sleep(1600).then(() => update($, cracking, c => (c === n ? 0 : c)))
@@ -169,11 +223,12 @@ function abLine(st: Stats) {
 
 function help(s: Settings) {
   return [
-    `Whippee is ${s.enabled ? 'ON' : 'OFF'} · turbo ${s.turbo ? 'on' : 'off'} · read guard ${s.readGuard ? 'on' : 'off'} · clap ${s.clap ? 'on' : 'off'}`,
+    `Whippee is ${s.enabled ? 'ON' : 'OFF'} · turbo ${s.turbo ? 'on' : 'off'} · read guard ${s.readGuard ? 'on' : 'off'} · clap ${s.clap ? 'on' : 'off'} · overlay ${s.overlay ? 'on' : 'off'}`,
     '/whippee on | off           everything',
     '/whippee turbo on | off     lean-work rules in the system prompt',
     '/whippee guard on | off     refuse repeat reads of unchanged files',
     '/whippee clap on | off      double clap = whip (mic, processed locally)',
+    '/whippee overlay on | off   the ringmaster on your desktop',
     '/whip  |  /whip hard        soft nudge  |  interrupt and restart',
   ].join('\n')
 }
@@ -189,7 +244,8 @@ export const register: Register = on => {
     await load($)
     const s = (await read($, settings)) as Settings
     if (!s.enabled) $.ui.status('🪢 whippee off')
-    void listen($, s)
+    void listen($, s).catch(() => {})
+    void overlay($, s).catch(() => {})
 
     return next(e)
   })
@@ -208,7 +264,11 @@ export const register: Register = on => {
     else if (a === 'turbo' && flag(b) !== undefined) s = await set($, { turbo: flag(b)! })
     else if (a === 'guard' && flag(b) !== undefined) s = await set($, { readGuard: flag(b)! })
     else if (a === 'clap' && flag(b) !== undefined) s = await set($, { clap: flag(b)! })
-    else if (a === undefined || a === '') await $.ui.open({ id: PANE, title: TITLE })
+    else if (a === 'overlay' && flag(b) !== undefined) s = await set($, { overlay: flag(b)! })
+    else if (a === undefined || a === '') {
+      await $.ui.open({ id: PANE, title: TITLE })
+      if (s.enabled && s.overlay) void overlay($, s).catch(() => {})
+    }
 
     return { text: help(s) }
   })
@@ -268,6 +328,7 @@ export const register: Register = on => {
     if (e.agentId === undefined) {
       running = e.turnId
       await update($, busy, () => true)
+      void pushState($).catch(() => {})
     }
 
     return next(e)
@@ -281,12 +342,13 @@ export const register: Register = on => {
     const usage = await $.session.usage().catch(() => undefined)
     if (usage) await update($, meter, () => ({ percent: usage.context.percent ?? 0, usd: usage.cost?.usd ?? 0 }))
     // A/B metric: every finished turn lands in the turbo-on or turbo-off bucket.
-    const u = out.usage
+    const u = e.usage
     const s = (await read($, settings)) as Settings
     if (u) {
       const spent = u.input_tokens + u.output_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens
       await update($, tokens, t => t + spent)
     }
+    void pushState($).catch(() => {})
     if (u && !e.isAborted && s.enabled) {
       const all = ((await $.store.get('stats')) as Stats | undefined) ?? EMPTY_STATS
       const side = s.turbo ? 'on' : 'off'
@@ -382,6 +444,7 @@ export const register: Register = on => {
           {toggle('turbo', 'Turbo', s.turbo, { turbo: !s.turbo })}
           {toggle('guard', 'Read guard', s.readGuard, { readGuard: !s.readGuard })}
           {toggle('clap', '👏 Clap to whip', s.clap, { clap: !s.clap })}
+          {toggle('overlay', '🎪 Desktop overlay', s.overlay, { overlay: !s.overlay })}
         </Box>
         {'Client' in elements ? (
           <elements.Client

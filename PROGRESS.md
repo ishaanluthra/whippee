@@ -11,12 +11,20 @@
 - [x] Whip arena: Verlet rope physics, sparks, CRACK banner, bot reactions; sleeps at rest (no idle CPU)
 - [x] Clap to whip: opt-in; local double-clap detector (`assets/clap.py`, stdlib, ~1.3% CPU, 16 MB) through pw-record/parecord/arecord/ffmpeg
 - [x] Band above the prompt (like the reel): SVG/SMIL, token counter, pixel critter idle/busy/hit states, whip snap with spline easing, CRACK! burst; the pane is now opened from ⚙ or `/whippee`
+- [x] Desktop overlay (`overlay/`, Electron): transparent, click-through, always on top, follows the Claude window (X11), and hides when it is off-screen
+- [x] The Overlord (original iron-mask sprite, burning eyes) on the right of the prompt; Claude's slime on the left, draggable and remembered
+- [x] Neon rope-physics whip: additive glow, tip trail, hit-stop, shake, white hit flash, sparks, CRACK!, MORE TOKENS., Overlord decrees
+- [x] Mod <-> overlay on 127.0.0.1:47321 (POST /crack /state, SSE /events); first run auto-installs Electron
+- [x] Fixed: per-turn usage is read from the turn.complete event (it was 0 before)
+- [x] Perf: idle ~16% CPU at 30 fps (overlay + picom); batched rope strokes and cached glow sprites
+- [x] README overhaul, demo GIF, social image
 - [x] `bench/bench.sh`: headless A/B benchmark
 - [x] `claude plugin validate` passes; 3/3 tests pass
 
 ## Next
 - [ ] Tune clap thresholds on real claps (ATTACK, ABS_MIN in clap.py)
-- [ ] Test live in the desktop app: pane layout, pointer feel, sound
+- [ ] Tune the prompt position per screen (~/.config/whippee/overlay.json: promptWidth, offsetX, bottom)
+- [ ] Cut idle CPU further (dirty-rect redraw, smaller window)
 - [ ] Run `bench/bench.sh` on a real project and put the numbers in the README
 - [ ] Icon (512px PNG at .claude-plugin/icon.png)
 - [ ] Publish: git init, public GitHub repo, demo GIF

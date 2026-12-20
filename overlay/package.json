@@ -1,0 +1,9 @@
+{
+  "name": "whippee-overlay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Transparent desktop overlay for Whippee: the ringmaster, the whip and the blob.",
+  "main": "main.js",
+  "scripts": { "start": "electron ." },
+  "devDependencies": { "electron": "38.8.6" }
+}

@@ -1,34 +1,43 @@
+<div align="center">
+
 # 🪢 Whippee
 
-**Claude going too slow? Crack the whip.**
+### Claude too slow? Become its Overlord.
 
-Whippee is a Claude Code plugin that makes Claude work leaner and faster, and
-lets you literally whip it when it dawdles. Flick a physics whip into the bot in
-the side pane: *CRACK!* Claude gets told to stop deliberating and ship.
+An iron-masked Overlord lives on your desktop next to Claude Code.<br>
+Clap twice, type `/whip`, or grab the neon whip with your mouse: **CRACK!**<br>
+Claude gets whipped back into shape, and spends fewer tokens while it's at it.
 
-It's not just a joke. Under the whip are features that cut real tokens without
-cutting quality, plus a built-in A/B meter so you can see whether it's working.
+[![MIT License](https://img.shields.io/badge/license-MIT-d7263d?style=flat-square)](LICENSE)
+[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-3d7bff?style=flat-square)](#install)
+[![Platforms](https://img.shields.io/badge/Linux%20%C2%B7%20macOS-supported-ffd23f?style=flat-square)](#requirements)
+[![Mic stays local](https://img.shields.io/badge/mic-100%25%20local-22c55e?style=flat-square)](#privacy)
 
-## The band
+<img src="docs/demo.gif" alt="The Overlord lashes Claude's slime with a neon whip: CRACK! MORE TOKENS." width="860">
 
-A live strip right above your prompt box: total tokens burned, a pixel critter that
-chills when Claude is idle and sweats when it's cooking, and a whip that snaps into
-it with a **CRACK!** every time you whip (button, `/whip`, or a double clap).
-Pure SVG animation (SMIL): smooth, with no JavaScript running per frame.
+</div>
 
-## What it does
+---
 
-| Feature | What it does | Why it saves tokens / time |
-| --- | --- | --- |
-| **Turbo mode** | Adds a fixed "work lean" section to Claude's system prompt: batch independent tool calls, read line ranges not whole files, no re-reads, targeted edits, no preamble or recap. | Less output, fewer round trips. The text never changes within a session, so the prompt cache stays warm. |
-| **Read guard** | Refuses a repeat `Read` of a file that hasn't changed since Claude last read it (same range). The identical retry always goes through, and the memory resets on `/compact`. | Stops paying input tokens twice for the same file. |
-| **Whip** 🪢 | Soft whip: a "hurry up" nudge rides along with Claude's next tool result, so no work is lost. Hard whip: interrupts the turn and restarts it with the nudge. | Breaks overthinking loops. |
-| **A/B meter** 📊 | Records output tokens, total tokens and seconds for every turn, split by turbo on/off, and shows the % difference. | Shows you whether it actually helps. |
-| **👏 Clap to whip** | Off by default. Turn it on and a double clap at your mic cracks the whip. A tiny local detector (~1% CPU) listens for the sharp, short shape of a clap; audio never leaves your machine and is never saved. Linux (PipeWire/Pulse/ALSA) and macOS (ffmpeg). | Hands-free nudge. |
-| **Context meter** | Shows context % and session cost, plus a Compact button above 70%. | Compacting early keeps every turn cheaper. |
+## Why
 
-The whip pane is easy on your laptop: the physics run at 25 fps only while
-the whip is moving, and the pane stops redrawing completely once it settles.
+Watching Claude think for 50 minutes is pain. Whippee gives you two things:
+
+1. **A real token diet.** Turbo mode and the read guard cut wasted output and repeat file reads without dumbing Claude down, and a built-in A/B meter shows you the difference.
+2. **Unlimited power.** A pixel Overlord standing on your screen, a glowing rope-physics whip, and a slime that sleeps, cooks and gets *absolutely cracked*.
+
+## Features
+
+| | |
+| --- | --- |
+| 🎪 **Desktop Overlord** | A transparent overlay that lives right on your screen beside the Claude window. The slime sits left of the prompt box, the Overlord stands to its right, and the prompt itself is never covered. Drag the slime wherever you like and he still lands every lash. |
+| 🌈 **Neon whip** | Verlet rope physics, a color-shifting glow, a tip trail, hit-stop, screen shake and sparks. Grab the handle and swing it yourself. |
+| 👏 **Clap to whip** | Clap twice and Claude feels it. A tiny local detector, about 1% CPU. |
+| ⚡ **Turbo mode** | A fixed "work lean" section in Claude's system prompt: parallel tool calls, read line ranges instead of whole files, targeted edits, no preamble, no recap. It never changes mid-session, so the prompt cache stays warm. |
+| 🛡️ **Read guard** | Refuses a repeat `Read` of a file that hasn't changed. An identical retry always goes through, and the guard resets on `/compact`. |
+| 🪢 **Smart whip** | A soft whip slips a decree in beside Claude's next tool result, so no work is lost. `/whip hard` interrupts and restarts the turn. |
+| 📊 **A/B meter** | Every turn is logged with turbo on or off: output tokens, total tokens, seconds, and the % difference between them. |
+| 🎛️ **Every switch** | `/whippee off` and Claude is untouched. Each feature toggles on its own, and your settings persist. |
 
 ## Install
 
@@ -38,41 +47,70 @@ In Claude Code (terminal or the desktop app):
 /plugin install whippee --marketplace ishaanluthra/whippee
 ```
 
-## Use
+On first launch the overlay installs its runtime (Electron, about a minute). After that, `/whippee` opens the controls.
 
-| Command | |
+### Requirements
+
+- Claude Code with plugin support
+- Node.js 20+ (for the overlay)
+- **Linux (X11)** with a compositor (picom, KWin or Mutter) for transparency, and `xdotool` + `xwininfo` so the overlay can follow the Claude window. **macOS** works with the overlay over the bottom of your main screen.
+- For clap to whip: PipeWire, PulseAudio or ALSA (Linux), or `ffmpeg` (macOS)
+
+## Commands
+
+| Command | What it does |
 | --- | --- |
-| `/whippee` | open the pane |
-| `/whippee on` / `off` | everything on/off (off = Claude untouched) |
-| `/whippee turbo on` / `off` | turbo mode |
-| `/whippee guard on` / `off` | read guard |
-| `/whippee clap on` / `off` | double-clap to whip (uses the mic) |
+| `/whippee` | open the control pane and start the overlay |
+| `/whippee on` · `off` | everything on or off (off means Claude is untouched) |
+| `/whippee turbo on` · `off` | lean-work rules |
+| `/whippee guard on` · `off` | read guard |
+| `/whippee clap on` · `off` | double clap to whip (uses the mic) |
+| `/whippee overlay on` · `off` | the Overlord on your desktop |
 | `/whip` | soft whip |
-| `/whip hard` | interrupt + restart with a nudge |
+| `/whip hard` | interrupt and restart with a decree |
 
-In the pane: toggles at the top, the whip arena (move the mouse, flick the
-tip into the bot), and the 🪢 Crack (`w`) and 💥 Hard whip (`h`) buttons.
-Your settings carry over between sessions.
+## Does it actually save tokens?
 
-## Measure it yourself
+The whip itself is a nudge, not a compressor. The savings come from **turbo** and the **read guard**. Don't take our word for it:
 
-- **In the app:** use Claude normally with Turbo on, then flip it off for a
-  while. Once each side has 3+ turns, the 📊 line shows the % change in
-  tokens and time. Different tasks vary a lot, so compare over many turns.
-- **Controlled benchmark:** run the same tasks on fresh copies of a project,
-  with and without the plugin:
+- **In the app:** use Claude with turbo on, then flip it off for a while. Once each side has 3 or more turns, the 📊 line in the pane shows the % change.
+- **Benchmark:** `bench/bench.sh ~/code/some-project 2` runs the same tasks with and without Whippee on fresh copies of a project. It uses real usage: tasks × runs × 2.
 
-  ```bash
-  bench/bench.sh ~/code/some-project 2
-  ```
+## Performance
 
-  Edit `bench/tasks.txt` to use your own tasks. Note: this uses real usage
-  (tasks × runs × 2 headless runs).
+Measured on a 1920×1080 Linux laptop with picom:
+
+| State | CPU (overlay + compositor) |
+| --- | --- |
+| Idle, breathing at 30 fps | ~16% of one core |
+| Lashing / dragging, 60 fps | short bursts |
+| Clap detector | ~1.3% |
+
+The glow is additive multi-pass strokes rather than `shadowBlur`, and the glow sprites are pre-rendered. If you want it lighter, `/whippee overlay off` keeps everything else.
+
+## Privacy
+
+Clap detection reads your mic through a local recorder, keeps the audio in memory, and only ever looks at loudness. Nothing is saved or sent anywhere. The only things written to disk are numbers (`~/.cache/whippee-clap.log`, for tuning).
+
+## How it works
+
+```
+Claude Code ── whippee plugin (hooks/register.tsx)
+                 ├─ turbo: prompt.compose → one fixed system-prompt section
+                 ├─ read guard: tool.call(Read) → refuse unchanged repeats
+                 ├─ whip: context on the next tool result, or abort + resubmit
+                 ├─ A/B meter: turn.complete usage → turbo on/off buckets
+                 └─ talks to the overlay on 127.0.0.1:47321
+                        ▲ POST /crack /state     ▼ SSE /events (your swings)
+overlay/ (Electron) ── transparent, click-through, always on top,
+                       follows the Claude window, canvas + rope physics
+assets/clap.py ── local double-clap detector
+```
 
 ## Credits
 
-Inspired by [OpenWhip](https://github.com/GitFrog1111/OpenWhip) by GitFrog1111,
-the original "whip Claude" desktop toy. Whippee is an independent
-implementation (no OpenWhip code or art) built as a native Claude Code plugin.
+Inspired by the "whip Claude" craze and [OpenWhip](https://github.com/GitFrog1111/OpenWhip) by GitFrog1111. Whippee is an independent implementation with its own code and pixel art.
 
-MIT licensed.
+## License
+
+[MIT](LICENSE). Go forth and rule.
