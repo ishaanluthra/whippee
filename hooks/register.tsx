@@ -237,7 +237,7 @@ function help(s: Settings) {
     '/whippee turbo on | off     lean-work rules in the system prompt',
     '/whippee guard on | off     refuse repeat reads of unchanged files',
     '/whippee clap on | off      double clap = whip (mic, processed locally)',
-    '/whippee overlay on | off   the ringmaster on your desktop',
+    '/whippee overlay on | off   the Overlord on your desktop',
     '/whip  |  /whip hard        soft nudge  |  interrupt and restart',
   ].join('\n')
 }
@@ -395,7 +395,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const s = (await read($, settings)) as Settings
-    if (!s.enabled || e.props.hasSurvey) return next(e)
+    if (!s.enabled || s.overlay || e.props.hasSurvey) return next(e)
     const elements = $.ui.resolve(e)
     const { Box, Text, Button } = elements
     const n = await read($, whips)
