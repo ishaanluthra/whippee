@@ -9,6 +9,13 @@ the side pane: *CRACK!* Claude gets told to stop deliberating and ship.
 It's not just a joke. Under the whip are features that cut real tokens without
 cutting quality, plus a built-in A/B meter so you can see whether it's working.
 
+## The band
+
+A live strip right above your prompt box: total tokens burned, a pixel critter that
+chills when Claude is idle and sweats when it's cooking, and a whip that snaps into
+it with a **CRACK!** every time you whip (button, `/whip`, or a double clap).
+Pure SVG animation (SMIL): smooth, with no JavaScript running per frame.
+
 ## What it does
 
 | Feature | What it does | Why it saves tokens / time |

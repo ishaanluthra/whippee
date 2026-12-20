@@ -10,6 +10,7 @@
 - [x] Metrics: per-turn A/B (turbo on vs off: output tokens, total tokens, seconds), context %, cost, tokens saved by the guard
 - [x] Whip arena: Verlet rope physics, sparks, CRACK banner, bot reactions; sleeps at rest (no idle CPU)
 - [x] Clap to whip: opt-in; local double-clap detector (`assets/clap.py`, stdlib, ~1.3% CPU, 16 MB) through pw-record/parecord/arecord/ffmpeg
+- [x] Band above the prompt (like the reel): SVG/SMIL, token counter, pixel critter idle/busy/hit states, whip snap with spline easing, CRACK! burst; the pane is now opened from ⚙ or `/whippee`
 - [x] `bench/bench.sh`: headless A/B benchmark
 - [x] `claude plugin validate` passes; 3/3 tests pass
 

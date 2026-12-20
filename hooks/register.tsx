@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Bucket, Meter, Settings, Stats } from '../types'
+import { bandSvg } from './band'
 
 const PANE = 'whippee'
 const TITLE = '🪢 Whippee'
@@ -16,6 +17,8 @@ const saved = atom({ plugin: 'whippee', key: 'saved' } as const, 0)
 const EMPTY: Bucket = { turns: 0, out: 0, input: 0, ms: 0 }
 const EMPTY_STATS: Stats = { on: EMPTY, off: EMPTY }
 const stats = atom({ plugin: 'whippee', key: 'stats' } as const, EMPTY_STATS)
+const cracking = atom({ plugin: 'whippee', key: 'cracking' } as const, 0)
+const tokens = atom({ plugin: 'whippee', key: 'tokens' } as const, 0)
 const meter = atom({ plugin: 'whippee', key: 'meter' } as const, { percent: 0, usd: 0 } as Meter)
 
 // Turbo: rules that cut tokens and wall-clock time without cutting quality.
@@ -56,7 +59,8 @@ const reads = new Map<string, { mtimeMs: number; refused: boolean }>()
 // The clap detector's stream while it runs; return() on it stops the mic.
 let ears: { return: () => unknown } | undefined
 
-// Clap to whip: run the local detector while the switch is on, stop it when off.
+// Clap to whip: run the local detector (assets/clap.py) while the switch is on,
+// stop it when off. Tuning stats land in ~/.cache/whippee-clap.log.
 async function listen($: Hook$, s: Settings) {
   const want = s.enabled && s.clap
   if (!want) {
@@ -116,6 +120,9 @@ async function crack($: Hook$, hard: boolean) {
   await $.store.set('total', all)
   await update($, total, () => all)
   void $.audio.play({ asset: 'assets/crack.wav' }).catch(() => {})
+  // Show the crack in the band for 1.6 s; a newer crack keeps it up.
+  await update($, cracking, () => n)
+  void $.clock.sleep(1600).then(() => update($, cracking, c => (c === n ? 0 : c)))
   $.ui.status(`🪢 ${n} whip${n === 1 ? '' : 's'}`)
 
   const line = pick(LINES)
@@ -181,8 +188,7 @@ export const register: Register = on => {
     await $.command.register({ name: 'whippee', description: 'Whippee pane and switches: on, off, turbo|guard|clap on|off', argumentHint: '[on|off|turbo|guard|clap on|off]' })
     await load($)
     const s = (await read($, settings)) as Settings
-    if (s.enabled) void $.ui.open({ id: PANE, title: TITLE })
-    else $.ui.status('🪢 whippee off')
+    if (!s.enabled) $.ui.status('🪢 whippee off')
     void listen($, s)
 
     return next(e)
@@ -277,6 +283,10 @@ export const register: Register = on => {
     // A/B metric: every finished turn lands in the turbo-on or turbo-off bucket.
     const u = out.usage
     const s = (await read($, settings)) as Settings
+    if (u) {
+      const spent = u.input_tokens + u.output_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens
+      await update($, tokens, t => t + spent)
+    }
     if (u && !e.isAborted && s.enabled) {
       const all = ((await $.store.get('stats')) as Stats | undefined) ?? EMPTY_STATS
       const side = s.turbo ? 'on' : 'off'
@@ -310,6 +320,33 @@ export const register: Register = on => {
     if (data?.type === 'crack') await crack($, false)
 
     return {}
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const s = (await read($, settings)) as Settings
+    if (!s.enabled || e.props.hasSurvey) return next(e)
+    const elements = $.ui.resolve(e)
+    const { Box, Text, Button } = elements
+    const n = await read($, whips)
+    const c = await read($, cracking)
+    const working = await read($, busy)
+    const t = await read($, tokens)
+    const mode = c > 0 ? 'crack' : working ? 'busy' : 'idle'
+    const svg = bandSvg({ mode, whips: n, tokens: t, seq: c })
+
+    return (
+      <Box flexDirection="row" alignItems="center" gap={1}>
+        {'Svg' in elements ? (
+          <elements.Svg source={svg} alt={mode === 'crack' ? 'CRACK! The whip hits the bot' : 'Whippee band'} isInteractive height={84} />
+        ) : (
+          <Text color={mode === 'crack' ? 'yellow' : undefined} dimColor={mode !== 'crack'}>
+            {mode === 'crack' ? '🪢💥 CRACK!' : '🪢'} {n} whips · {t.toLocaleString()} tokens
+          </Text>
+        )}
+        <Button key="band-crack" onPress={() => crack($, false)}>🪢</Button>
+        <Button key="band-pane" onPress={() => $.ui.open({ id: PANE, title: TITLE })}>⚙</Button>
+      </Box>
+    )
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {

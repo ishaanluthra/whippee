@@ -12,6 +12,7 @@ single loud keys. Pass --single to fire on every clap.
 """
 
 import array
+import os
 import math
 import shutil
 import subprocess
@@ -20,11 +21,27 @@ import time
 
 RATE = 16000
 FRAME = 160  # 10 ms
-ATTACK = 6.0  # peak vs noise floor
-ABS_MIN = 1800  # ignore anything quieter than this RMS
-DECAY_FRAMES = 7  # must fall back within 70 ms
+ATTACK = 4.0  # peak vs noise floor
+ABS_MIN = 500  # ignore anything quieter than this RMS
+DECAY_FRAMES = 14  # must fall back within 140 ms (BT mics smear)
 PAIR_MIN, PAIR_MAX = 0.12, 0.7
 COOLDOWN = 1.2
+LOG = os.path.join(os.path.expanduser("~"), ".cache", "whippee-clap.log")
+
+
+def log(msg):
+    # Last few hundred lines of transient stats, for tuning. Numbers only, no audio.
+    try:
+        os.makedirs(os.path.dirname(LOG), exist_ok=True)
+        with open(LOG, "a") as f:
+            f.write(f"{time.strftime('%H:%M:%S')} {msg}\n")
+        if os.path.getsize(LOG) > 64_000:
+            with open(LOG) as f:
+                keep = f.readlines()[-300:]
+            with open(LOG, "w") as f:
+                f.writelines(keep)
+    except OSError:
+        pass
 
 
 def recorder():
@@ -49,6 +66,7 @@ def main():
         return 1
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     print("READY", flush=True)
+    log("start " + cmd[0])
 
     floor = 300.0
     prev = 0.0
@@ -71,21 +89,24 @@ def main():
 
             if peak:
                 since_peak += 1
-                if rms < peak / 4:
+                if rms < peak / 3:
                     # Short and sharp: a clap.
+                    log(f"clap peak={peak:.0f} floor={floor:.0f} frames={since_peak}")
                     peak = 0.0
                     now = time.monotonic()
                     if now - last_fire < COOLDOWN:
                         continue
                     if single or PAIR_MIN <= now - last_clap <= PAIR_MAX:
                         print("CLAP", flush=True)
+                        log("FIRE")
                         last_fire = now
                         last_clap = 0.0
                     else:
                         last_clap = now
                 elif since_peak > DECAY_FRAMES:
+                    log(f"long peak={peak:.0f} floor={floor:.0f} (not a clap)")
                     peak = 0.0  # too long: speech, music, a door
-            elif rms > max(floor * ATTACK, ABS_MIN) and rms > prev * 3:
+            elif rms > max(floor * ATTACK, ABS_MIN) and rms > prev * 2:
                 peak, since_peak = rms, 0
             else:
                 floor = floor * 0.995 + rms * 0.005

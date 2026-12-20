@@ -13,6 +13,8 @@ declare module 'claude-code' {
       saved: number
       meter: Meter
       stats: Stats
+      cracking: number
+      tokens: number
     }
   }
 }
