@@ -17,6 +17,7 @@ cutting quality, plus a built-in A/B meter so you can see whether it's working.
 | **Read guard** | Refuses a repeat `Read` of a file that hasn't changed since Claude last read it (same range). The identical retry always goes through, and the memory resets on `/compact`. | Stops paying input tokens twice for the same file. |
 | **Whip** 🪢 | Soft whip: a "hurry up" nudge rides along with Claude's next tool result, so no work is lost. Hard whip: interrupts the turn and restarts it with the nudge. | Breaks overthinking loops. |
 | **A/B meter** 📊 | Records output tokens, total tokens and seconds for every turn, split by turbo on/off, and shows the % difference. | Shows you whether it actually helps. |
+| **👏 Clap to whip** | Off by default. Turn it on and a double clap at your mic cracks the whip. A tiny local detector (~1% CPU) listens for the sharp, short shape of a clap; audio never leaves your machine and is never saved. Linux (PipeWire/Pulse/ALSA) and macOS (ffmpeg). | Hands-free nudge. |
 | **Context meter** | Shows context % and session cost, plus a Compact button above 70%. | Compacting early keeps every turn cheaper. |
 
 The whip pane is easy on your laptop: the physics run at 25 fps only while
@@ -38,6 +39,7 @@ In Claude Code (terminal or the desktop app):
 | `/whippee on` / `off` | everything on/off (off = Claude untouched) |
 | `/whippee turbo on` / `off` | turbo mode |
 | `/whippee guard on` / `off` | read guard |
+| `/whippee clap on` / `off` | double-clap to whip (uses the mic) |
 | `/whip` | soft whip |
 | `/whip hard` | interrupt + restart with a nudge |
 

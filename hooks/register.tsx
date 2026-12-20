@@ -6,7 +6,7 @@ import type { Bucket, Meter, Settings, Stats } from '../types'
 const PANE = 'whippee'
 const TITLE = '🪢 Whippee'
 
-const DEFAULTS: Settings = { enabled: true, turbo: true, readGuard: true }
+const DEFAULTS: Settings = { enabled: true, turbo: true, readGuard: true, clap: false }
 
 const settings = atom({ plugin: 'whippee', key: 'settings' } as const, DEFAULTS)
 const whips = atom({ plugin: 'whippee', key: 'whips' } as const, 0)
@@ -53,6 +53,35 @@ let charged: string | undefined
 // Files read this session: path+range -> mtime, and whether a repeat was
 // already refused once (the identical retry always goes through).
 const reads = new Map<string, { mtimeMs: number; refused: boolean }>()
+// The clap detector's stream while it runs; return() on it stops the mic.
+let ears: { return: () => unknown } | undefined
+
+// Clap to whip: run the local detector while the switch is on, stop it when off.
+async function listen($: Hook$, s: Settings) {
+  const want = s.enabled && s.clap
+  if (!want) {
+    if (ears) await Promise.resolve(ears.return()).catch(() => {})
+    ears = undefined
+
+    return
+  }
+  if (ears) return
+  const stream = $.process.spawn({ argv: ['python3', `${$.plugin.root}/assets/clap.py`] })
+  ears = stream as unknown as { return: () => unknown }
+  void (async () => {
+    try {
+      for await (const piece of stream) {
+        const text = (piece as { text?: string }).text ?? ''
+        if (text.includes('READY')) $.ui.toast('👂 Listening for a double clap')
+        if (text.includes('ERROR')) $.ui.toast(`Clap to whip: ${text.trim().replace(/^ERROR /, '')}`)
+        if (text.includes('CLAP')) await crack($, false)
+      }
+    } catch {
+      $.ui.toast('Clap to whip stopped: the mic could not be opened.')
+    }
+    ears = undefined
+  })()
+}
 
 async function load($: Hook$) {
   const stored = (await $.store.get('settings')) as Partial<Settings> | undefined
@@ -70,6 +99,7 @@ async function set($: Hook$, patch: Partial<Settings>) {
   await update($, settings, () => next)
   await $.store.set('settings', next)
   $.ui.status(next.enabled ? undefined : '🪢 whippee off')
+  await listen($, next)
 
   return next
 }
@@ -132,10 +162,11 @@ function abLine(st: Stats) {
 
 function help(s: Settings) {
   return [
-    `Whippee is ${s.enabled ? 'ON' : 'OFF'} · turbo ${s.turbo ? 'on' : 'off'} · read guard ${s.readGuard ? 'on' : 'off'}`,
+    `Whippee is ${s.enabled ? 'ON' : 'OFF'} · turbo ${s.turbo ? 'on' : 'off'} · read guard ${s.readGuard ? 'on' : 'off'} · clap ${s.clap ? 'on' : 'off'}`,
     '/whippee on | off           everything',
     '/whippee turbo on | off     lean-work rules in the system prompt',
     '/whippee guard on | off     refuse repeat reads of unchanged files',
+    '/whippee clap on | off      double clap = whip (mic, processed locally)',
     '/whip  |  /whip hard        soft nudge  |  interrupt and restart',
   ].join('\n')
 }
@@ -147,10 +178,12 @@ export const register: Register = on => {
 
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'whip', description: 'Crack the whip: tell Claude to hurry (add "hard" to interrupt)', argumentHint: '[hard]' })
-    await $.command.register({ name: 'whippee', description: 'Whippee pane and switches: on, off, turbo on|off, guard on|off', argumentHint: '[on|off|turbo on|off|guard on|off]' })
+    await $.command.register({ name: 'whippee', description: 'Whippee pane and switches: on, off, turbo|guard|clap on|off', argumentHint: '[on|off|turbo|guard|clap on|off]' })
     await load($)
-    if ((await read($, settings) as Settings).enabled) void $.ui.open({ id: PANE, title: TITLE })
+    const s = (await read($, settings)) as Settings
+    if (s.enabled) void $.ui.open({ id: PANE, title: TITLE })
     else $.ui.status('🪢 whippee off')
+    void listen($, s)
 
     return next(e)
   })
@@ -168,6 +201,7 @@ export const register: Register = on => {
     if (a === 'on' || a === 'off') s = await set($, { enabled: a === 'on' })
     else if (a === 'turbo' && flag(b) !== undefined) s = await set($, { turbo: flag(b)! })
     else if (a === 'guard' && flag(b) !== undefined) s = await set($, { readGuard: flag(b)! })
+    else if (a === 'clap' && flag(b) !== undefined) s = await set($, { clap: flag(b)! })
     else if (a === undefined || a === '') await $.ui.open({ id: PANE, title: TITLE })
 
     return { text: help(s) }
@@ -310,6 +344,7 @@ export const register: Register = on => {
           {toggle('power', 'Whippee', true, { enabled: false })}
           {toggle('turbo', 'Turbo', s.turbo, { turbo: !s.turbo })}
           {toggle('guard', 'Read guard', s.readGuard, { readGuard: !s.readGuard })}
+          {toggle('clap', '👏 Clap to whip', s.clap, { clap: !s.clap })}
         </Box>
         {'Client' in elements ? (
           <elements.Client

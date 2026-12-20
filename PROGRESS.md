@@ -9,10 +9,12 @@
 - [x] Toggles: `/whippee on|off`, `turbo on|off`, `guard on|off`, and pane buttons; persisted in `$.store`
 - [x] Metrics: per-turn A/B (turbo on vs off: output tokens, total tokens, seconds), context %, cost, tokens saved by the guard
 - [x] Whip arena: Verlet rope physics, sparks, CRACK banner, bot reactions; sleeps at rest (no idle CPU)
+- [x] Clap to whip: opt-in; local double-clap detector (`assets/clap.py`, stdlib, ~1.3% CPU, 16 MB) through pw-record/parecord/arecord/ffmpeg
 - [x] `bench/bench.sh`: headless A/B benchmark
 - [x] `claude plugin validate` passes; 3/3 tests pass
 
 ## Next
+- [ ] Tune clap thresholds on real claps (ATTACK, ABS_MIN in clap.py)
 - [ ] Test live in the desktop app: pane layout, pointer feel, sound
 - [ ] Run `bench/bench.sh` on a real project and put the numbers in the README
 - [ ] Icon (512px PNG at .claude-plugin/icon.png)
